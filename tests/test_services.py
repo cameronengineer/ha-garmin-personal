@@ -83,3 +83,28 @@ async def test_download_refuses_folder_outside_allowlist(
         )
     assert not folder.exists()
     assert not [c for c in aioclient_mock.mock_calls if "download-service" in str(c[1])]
+
+
+@pytest.mark.parametrize("folder", ["garmin_activities", "www/garmin", "{config}/www/garmin"])
+async def test_download_refuses_relative_or_public_folder(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    folder: str,
+) -> None:
+    """Relative paths are refused, and so is www/, which is served publicly."""
+    mock_garmin(aioclient_mock)
+    _mock_download(aioclient_mock)
+    await _setup(hass, config_entry)
+    Path(hass.config.path("www")).mkdir(exist_ok=True)
+    hass.config.allowlist_external_dirs.add(str(Path(hass.config.path("www")).resolve()))
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "download_activity",
+            {"folder": folder.format(config=hass.config.config_dir)},
+            blocking=True,
+            return_response=True,
+        )
+    assert not [c for c in aioclient_mock.mock_calls if "download-service" in str(c[1])]

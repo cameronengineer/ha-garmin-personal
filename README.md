@@ -251,6 +251,12 @@ data:
 response_variable: download  # download.files = ["/config/garmin_activities/…fit"]
 ```
 
+To keep FIT files out of the config folder (and its backups), add
+`folder: /media/garmin`. The folder must be an absolute path to a media folder
+or one listed in
+[`allowlist_external_dirs`](https://www.home-assistant.io/integrations/homeassistant/#allowlist_external_dirs).
+`www/` is refused because Home Assistant serves it publicly.
+
 ## How often it polls
 
 Data only changes when your watch syncs to Garmin Connect, so there's no point

@@ -34,6 +34,13 @@ DOWNLOAD_SCHEMA = vol.Schema(
 )
 
 
+def _folder_allowed(hass: HomeAssistant, folder: Path) -> bool:
+    if not folder.is_absolute() or not hass.config.is_allowed_path(str(folder)):
+        return False
+    www = Path(hass.config.path("www")).resolve()
+    return not folder.resolve().is_relative_to(www)
+
+
 def _entry(hass: HomeAssistant, entry_id: str | None) -> GarminConfigEntry:
     entries = [
         e
@@ -95,10 +102,11 @@ async def _download_activity(call: ServiceCall) -> ServiceResponse:
 
     folder = Path(hass.config.path(DOWNLOAD_DIR))
     if custom := call.data.get(ATTR_FOLDER):
-        # Relative to the config directory unless absolute, and only somewhere
-        # Home Assistant is allowed to write (allowlist_external_dirs, media).
-        folder = Path(hass.config.path(custom))
-        if not await hass.async_add_executor_job(hass.config.is_allowed_path, str(folder)):
+        # An absolute path somewhere Home Assistant may write (media folders,
+        # allowlist_external_dirs), but not www/: that's served publicly at
+        # /local/, and these files are health data.
+        folder = Path(custom)
+        if not await hass.async_add_executor_job(_folder_allowed, hass, folder):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="folder_not_allowed",
